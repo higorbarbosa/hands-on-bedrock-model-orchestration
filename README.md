@@ -44,12 +44,14 @@ SupportFlow is a small support simulator you run in the Step Functions console. 
 
 ### What will you use from GitHub?
 
-Open each file and use **Copy raw file**. You can complete the lab in the browser without cloning anything, installing a CLI or deploying a stack.
+Use **Copy raw file** for steps 1–7. Step 8 uses Git in AWS CloudShell to run the comparison. Nothing to install on your computer.
 
 ```text
 📁 SupportFlow
 ├── 🐍 lambda_function.py    Lógica de decisão / Decision logic
 ├── 📄 workflow.json         Estados e prompts / States and prompts
+├── 🐍 prompt_lab.py         Compare prompts in CloudShell
+├── 📊 prompt_results.csv    Votes by ticket
 ├── 📂 inputs/               6 + 7 casos / 6 + 7 cases
 ├── 🧪 test_checks.py        Testes locais / Local tests
 ├── 📊 results.csv           Medições / Measurements
@@ -317,6 +319,39 @@ Select the Nova Pro task and open its output. The final queue alone would hide t
 In **Events**, the calls started 69–73 ms into the run. The last completed at 336 ms and the workflow finished at 514 ms. Each call consumed 52 input tokens. All three calls count toward cost even though they overlap.
 
 Compare the votes with the final queue. **DELIVERY** appears twice in the votes and once more as the result. The third vote was **RETURNS**. Lambda counts the labels, so the larger model has no extra weight.
+
+## 8. Does giving each model a role help?
+
+“My return is complete. When will the refund show up on my card?” The return is over. The customer wants to know when the money will arrive. Our fictional store routes the **last question** to the team that can answer it. That makes ticket 05 a **BILLING** case.
+
+We set the answers for six tickets before running the test. The first three cover a double charge, a late parcel and a damaged item. Ticket 04 repeats the Playground question about return status. Ticket 06 asks where the replacement is. Can the models tell those two apart?
+
+- **A · Same prompt.** All three models get the classification instruction from step 1.
+- **B · Specialized prompts.** We add a short instruction before the same prompt. Micro looks for the main request, Lite identifies the pending step and Pro applies the store’s routing policy. Only Pro gets the explicit policy.
+
+### Run both rounds in CloudShell
+
+Open **CloudShell** in the AWS console in **us-east-1**. The commands download a copy into a temporary directory. [prompt_lab.py](prompt_lab.py) reads the model settings from workflow.json and calls Bedrock directly. It runs the same Lambda voting code locally. You don’t need to change Step Functions. Each run makes **36 billable calls** (6 tickets × 3 models × 2 rounds).
+
+
+LAB=$(mktemp -d) && cd "$LAB" &&
+git clone -q https://github.com/higorbarbosa/hands-on-bedrock-model-orchestration.git . &&
+python3 prompt_lab.py
+
+
+Read row **05** first. **Expected** is our answer key. Compare the three votes with **Majority**, then check **Match**. In A, all three voted RETURNS. They agreed and still got it wrong.
+
+![Round A with one shared instruction](images/43.png)
+
+In B, only Micro got 05 right. With three different votes, the code returned **REVIEW**. A person would need to decide. The lab flags the case without contacting anyone. We count it as a miss.
+
+![Round B with a different role for each model](images/44.png)
+
+**What changed?** Micro went from 3/6 to 5/6. Lite, Pro and the majority stayed at 4/6. Input tokens rose from 828 to 1,146. Output tokens fell from 61 to 58. For these six tickets, the extra instructions helped Micro but didn’t improve the group’s score.
+
+Ticket 04 went to DELIVERY unanimously in both rounds, even though we expected RETURNS. In step 7, Pro voted RETURNS. These are fresh calls and results can vary even at temperature zero. [Compare the recorded votes](prompt_results.csv). Six tickets are a starting point, not enough to pick a winner for production.
+
+When you finish, run `cd ~`. To remove the temporary copy, first check `echo "$LAB"` and then run `rm -ri -- "$LAB"` only if it points to this lab.
 
 ## Reading the results
 

@@ -44,12 +44,14 @@ O SupportFlow simula o atendimento de uma loja dentro do console do Step Functio
 
 ### O que vamos usar do GitHub?
 
-Abra cada arquivo e use **Copy raw file** para copiar o conteúdo. Você pode fazer todo o laboratório no navegador, sem clonar o repositório, instalar a CLI ou criar uma stack.
+Use **Copy raw file** nas etapas 1 a 7. Na etapa 8, vamos baixar o repositório no AWS CloudShell. Você não precisa instalar nada no computador.
 
 ```text
 📁 SupportFlow
 ├── 🐍 lambda_function.py    Lógica de decisão / Decision logic
 ├── 📄 workflow.json         Estados e prompts / States and prompts
+├── 🐍 prompt_lab.py         Comparação no CloudShell
+├── 📊 prompt_results.csv    Votos por chamado
 ├── 📂 inputs/               6 + 7 casos / 6 + 7 cases
 ├── 🧪 test_checks.py        Testes locais / Local tests
 ├── 📊 results.csv           Medições / Measurements
@@ -317,6 +319,39 @@ Selecione a tarefa do Nova Pro e abra a saída. Se você olhasse só a fila fina
 Em **Events**, as chamadas começaram entre 69 e 73 ms após o início. A última terminou aos 336 ms e o fluxo aos 514 ms. Cada chamada consumiu 52 tokens de entrada. Mesmo em paralelo, as três entram no custo.
 
 Compare os votos com a fila escolhida. **DELIVERY** aparece duas vezes nos votos e mais uma vez no resultado. O terceiro voto foi **RETURNS**. A Lambda dá o mesmo peso a cada modelo.
+
+## 8. Dar uma função a cada modelo ajuda?
+
+“Já concluí a devolução. Quando o estorno vai aparecer no meu cartão?” A dúvida agora é sobre o dinheiro. Na nossa loja fictícia, quem responde à **última pergunta** fica com o chamado. Por isso, o gabarito do chamado 05 é **BILLING**.
+
+Definimos o gabarito de seis chamados antes do teste. Os três primeiros tratam de cobrança duplicada, atraso na entrega e produto danificado. O 04 repete a pergunta do Playground sobre o andamento da devolução. O 06 pergunta onde está o produto de reposição. Será que os modelos percebem a diferença?
+
+- **A · Instrução comum.** Os três modelos recebem a instrução de classificação da etapa 1.
+- **B · Instruções especializadas.** Acrescentamos uma orientação antes da instrução original. O Micro identifica o pedido principal, o Lite procura a etapa pendente e o Pro aplica a regra da loja. Só o Pro recebe a regra explícita.
+
+### Execute as duas rodadas no CloudShell
+
+No console AWS, abra o **CloudShell** em **us-east-1**. Os comandos baixam uma cópia em uma pasta temporária. O [prompt_lab.py](prompt_lab.py) lê as configurações do workflow.json e chama o Bedrock diretamente. Ele usa o código da Lambda no próprio terminal para contar os votos. Você pode deixar o Step Functions como está. Cada execução faz **36 chamadas faturáveis** (6 chamados × 3 modelos × 2 rodadas).
+
+~bash
+LAB=$(mktemp -d) && cd "$LAB" &&
+git clone -q https://github.com/higorbarbosa/hands-on-bedrock-model-orchestration.git . &&
+python3 prompt_lab.py
+~
+
+Comece pela linha **05**. **Expected** é o gabarito. Compare os três votos com a decisão em **Majority**. A coluna **Match** indica se a decisão acertou. Em A, os três votaram em RETURNS. Houve unanimidade e, mesmo assim, a equipe escolhida estava errada.
+
+![Rodada A com a mesma instrução para todos](images/43.png)
+
+Em B, só o Micro acertou o chamado 05. Como cada modelo escolheu uma equipe, o código devolveu **REVIEW**. Alguém precisaria decidir. O laboratório apenas sinaliza a revisão, sem avisar ninguém. Contamos esse caso como erro.
+
+![Rodada B com uma orientação diferente para cada modelo](images/44.png)
+
+**O que mudou?** O Micro passou de 3 para 5 acertos em 6. Lite, Pro e a maioria continuaram com 4 de 6. O consumo passou de 828 para 1.146 tokens de entrada e de 61 para 58 de saída. Nestes seis exemplos, as instruções extras ajudaram o Micro, mas a votação não melhorou.
+
+No chamado 04, esperávamos RETURNS. Nas duas rodadas, os três votaram em DELIVERY. Na etapa 7, o Pro tinha votado em RETURNS. São chamadas novas e o resultado pode variar mesmo com temperatura zero. [Confira os votos registrados](prompt_results.csv). Seis exemplos ajudam a entender a votação, mas são poucos para escolher uma estratégia de produção.
+
+Ao terminar, execute `cd ~`. Para excluir a cópia temporária, confira o caminho com `echo "$LAB"` e use `rm -ri -- "$LAB"` somente se ele apontar para a pasta deste teste.
 
 ## Como interpretar os resultados
 
