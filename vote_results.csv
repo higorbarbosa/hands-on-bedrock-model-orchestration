@@ -1,0 +1,11 @@
+case,message,micro,lite,pro,queue
+01,I was charged twice for the same order.,BILLING,BILLING,BILLING,BILLING
+02,My package has not arrived yet.,DELIVERY,DELIVERY,DELIVERY,DELIVERY
+03,I received a damaged product and want to return it.,RETURNS,RETURNS,RETURNS,RETURNS
+04,"My package arrived damaged, and I was charged twice.",RETURNS,RETURNS,RETURNS,RETURNS
+05,I was charged twice and my package arrived damaged.,BILLING,"BILLING, RETURNS","BILLING, DELIVERY, RETURNS",REVIEW
+06,I paid for express delivery but my order arrived broken. Can I get my money back?,RETURNS,RETURNS,RETURNS,RETURNS
+07,My refund was issued but I am still waiting for the replacement package.,DELIVERY,DELIVERY,RETURNS,DELIVERY
+05b,I was charged twice and my package arrived damaged.,BILLING,"BILLING, RETURNS","BILLING, DELIVERY, RETURNS",REVIEW
+06b,I paid for express delivery but my order arrived broken. Can I get my money back?,RETURNS,RETURNS,RETURNS,RETURNS
+07b,My refund was issued but I am still waiting for the replacement package.,DELIVERY,DELIVERY,DELIVERY,DELIVERY

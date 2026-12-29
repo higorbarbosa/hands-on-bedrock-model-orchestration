@@ -50,7 +50,7 @@ Abra cada arquivo e use **Copy raw file** para copiar o conteúdo. Você pode fa
 📁 SupportFlow
 ├── 🐍 lambda_function.py    Lógica de decisão / Decision logic
 ├── 📄 workflow.json         Estados e prompts / States and prompts
-├── 📂 inputs/               6 exemplos / 6 examples
+├── 📂 inputs/               6 + 7 casos / 6 + 7 cases
 ├── 🧪 test_checks.py        Testes locais / Local tests
 ├── 📊 results.csv           Medições / Measurements
 ├── 📂 architecture/         Diagramas / Diagrams
@@ -115,6 +115,23 @@ Compare a contagem de tokens abaixo da resposta. O consenso em um exemplo simple
 ![O Pro também escolheu BILLING](images/06.png)
 
 *O Pro também escolheu BILLING*
+
+### Quatro chamados, três modelos
+
+Mantenha a instrução de classificação e troque apenas a mensagem do cliente. Abra uma conversa nova para cada combinação de modelo e chamado. Antes de testar a quarta mensagem, tente prever para qual equipe ela vai.
+
+1. I was charged twice for the same order.
+2. My package has not arrived yet.
+3. I received a damaged product and want to return it.
+4. My package arrived damaged, and I was charged twice.
+
+Para comparar os votos, chamamos o Bedrock diretamente pelo AWS CloudShell em us-east-1, com a instrução de sistema do fluxo e temperatura 0. Cada linha mostra três respostas reais. O script contou os votos com a mesma regra da função Lambda. Você pode continuar pelo console e usar os [sete exemplos de entrada](inputs/votes) na etapa 7.
+
+![Quatro chamados fictícios testados no Bedrock](images/37.png)
+
+*Os três modelos escolheram, na ordem, BILLING, DELIVERY, RETURNS e RETURNS.*
+
+No quarto chamado, o produto chegou danificado e houve uma cobrança duplicada. Os três escolheram RETURNS. Quem vai verificar a cobrança? A votação escolhe um destino, mas não garante que todos os problemas do cliente sejam resolvidos.
 
 ## 2. Crie a função Lambda
 
@@ -299,6 +316,24 @@ Execute [6-ensemble](inputs/6-ensemble.json). Lembra da cobrança duplicada que 
 ```
 
 As três tarefas começaram entre 64 e 67 ms após o início da execução. A última terminou aos 389 ms. O trabalho acontece em paralelo, mas as três chamadas entram no custo. Se um ramo falhar, a execução falha antes da votação.
+
+### Quando os modelos discordam
+
+Para investigar uma votação dividida, inicie outra execução com o [caso 07](inputs/votes/07.json). O cliente já recebeu o reembolso e aguarda o produto de reposição. Abra **Three votes** e compare cada ramo com **Count votes → Output**. Veja o que aconteceu na primeira rodada pelo CloudShell.
+
+![Primeira votação sobre a reposição](images/38.png)
+
+*Micro e Lite escolheram DELIVERY. O Pro votou em RETURNS. DELIVERY venceu por 2 a 1.*
+
+Repetimos os casos 05 a 07 com a mesma configuração. Repare no voto do Pro no caso 07. Ele mudou para DELIVERY. Mesmo com temperatura 0, os votos podem variar. O departamento escolhido continuou o mesmo.
+
+![Segunda rodada e votos inválidos](images/39.png)
+
+*O caso 05 foi para REVIEW. No caso 07, houve unanimidade na segunda rodada.*
+
+Teste o [caso 05](inputs/votes/05.json). Invertemos a ordem das reclamações do caso 04 e mudamos um pouco a frase. O Micro devolveu BILLING. O Lite e o Pro retornaram mais de um rótulo cada, então esses votos foram descartados. Um voto válido não forma maioria. É uma situação diferente de receber três votos válidos para três equipes distintas.
+
+[Confira as dez observações](vote_results.csv), incluindo as repetições. Se quiser reproduzir as chamadas diretas, abra a pasta do repositório no AWS CloudShell e execute `python3 compare_votes.py 01 02 03 04 05 06 07`. O [script opcional](compare_votes.py) usa Boto3 e chama os três modelos uma vez por caso. A lógica da Lambda roda localmente. Essas 21 chamadas faturáveis são independentes das seis execuções cronometradas do fluxo abaixo.
 
 **Experimento opcional** · Abra a função Lambda, escolha **Test → Create new event** e cole este empate simulado. Clique em **Test**. O resultado esperado é `REVIEW`. Assim você testa a contagem sem chamar o Bedrock. Os [cinco testes locais](test_checks.py) também cobrem votos inválidos e termos ausentes.
 

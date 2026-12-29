@@ -50,7 +50,7 @@ Open each file and use **Copy raw file**. You can complete the lab in the browse
 📁 SupportFlow
 ├── 🐍 lambda_function.py    Lógica de decisão / Decision logic
 ├── 📄 workflow.json         Estados e prompts / States and prompts
-├── 📂 inputs/               6 exemplos / 6 examples
+├── 📂 inputs/               6 + 7 casos / 6 + 7 cases
 ├── 🧪 test_checks.py        Testes locais / Local tests
 ├── 📊 results.csv           Medições / Measurements
 ├── 📂 architecture/         Diagramas / Diagrams
@@ -115,6 +115,23 @@ Compare the token counts under the answer. Agreement on one obvious example is o
 ![Pro also picked BILLING](images/06.png)
 
 *Pro also picked BILLING*
+
+### Four tickets, three models
+
+Keep the classification instruction and replace only the customer message. Start a fresh chat for each model and ticket. Before you run the fourth, predict which team will get it.
+
+1. I was charged twice for the same order.
+2. My package has not arrived yet.
+3. I received a damaged product and want to return it.
+4. My package arrived damaged, and I was charged twice.
+
+For comparison, we called Bedrock directly from AWS CloudShell in us-east-1 with the workflow’s system instruction and temperature 0. Each row shows three real model outputs. The script counted votes using the same rule as the Lambda function. You can stay in the console and use the [seven sample inputs](inputs/votes) in step 7.
+
+![Four live cases](images/37.png)
+
+*All three chose BILLING, DELIVERY, RETURNS and RETURNS respectively.*
+
+The fourth ticket mentions two problems. All three chose RETURNS, so a billing issue could still slip through. A majority picks a destination. It cannot tell you whether that destination covers every issue.
 
 ## 2. Create the Lambda function
 
@@ -299,6 +316,24 @@ Run [6-ensemble](inputs/6-ensemble.json). Remember the duplicate charge from the
 ```
 
 All three tasks started between 64 and 67 ms after the execution began. The last one finished at 389 ms. Parallelism overlaps the work, but you still pay for three calls. If a branch fails, the workflow fails before counting votes.
+
+### When the models disagree
+
+For a split vote, start a new execution with [case 07](inputs/votes/07.json). The shopper already received a refund and is waiting for a replacement. Open **Three votes** and compare each branch with **Count votes → Output**. Here is the first CloudShell run for comparison.
+
+![First vote on the replacement](images/38.png)
+
+*Micro and Lite chose DELIVERY. Pro chose RETURNS. DELIVERY won 2–1.*
+
+We repeated cases 05–07 with the same settings. Look at Pro’s vote on the last line of case 07. It changed to DELIVERY. Even at temperature 0, your votes may differ. The final department stayed the same.
+
+![Repeat run and invalid votes](images/39.png)
+
+*Case 05 went to REVIEW. Case 07 was unanimous on the second run.*
+
+Try [case 05](inputs/votes/05.json). We reversed the order of the complaints in case 04 and changed the wording slightly. Micro returned BILLING. Lite and Pro each returned multiple labels, so neither response counted. One valid vote cannot form a majority. That is different from three valid votes for three different teams.
+
+[See all ten observations](vote_results.csv), including the repeats. To reproduce the direct calls from a repository checkout in AWS CloudShell, run `python3 compare_votes.py 01 02 03 04 05 06 07`. The [optional script](compare_votes.py) uses Boto3 and calls the three models once per case. It runs the Lambda handler locally. These 21 billable calls are separate from the six timed workflow runs below.
 
 **Optional experiment** · Open the Lambda function, choose **Test → Create new event** and paste this synthetic tie. Choose **Test**. Expect `REVIEW`. This exercises the counting code without invoking Bedrock. [Five local tests](test_checks.py) also cover invalid votes and missing terms.
 
