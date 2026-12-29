@@ -333,11 +333,11 @@ We set the answers for six tickets before running the test. The first three cove
 
 Open **CloudShell** in the AWS console in **us-east-1**. The commands download a copy into a temporary directory. [prompt_lab.py](prompt_lab.py) reads the model settings from workflow.json and calls Bedrock directly. It runs the same Lambda voting code locally. You don’t need to change Step Functions. Each run makes **36 billable calls** (6 tickets × 3 models × 2 rounds).
 
-
+~~~bash
 LAB=$(mktemp -d) && cd "$LAB" &&
 git clone -q https://github.com/higorbarbosa/hands-on-bedrock-model-orchestration.git . &&
 python3 prompt_lab.py
-
+~~~
 
 Read row **05** first. **Expected** is our answer key. Compare the three votes with **Majority**, then check **Match**. In A, all three voted RETURNS. They agreed and still got it wrong.
 

@@ -333,11 +333,11 @@ Definimos o gabarito de seis chamados antes do teste. Os três primeiros tratam 
 
 No console AWS, abra o **CloudShell** em **us-east-1**. Os comandos baixam uma cópia em uma pasta temporária. O [prompt_lab.py](prompt_lab.py) lê as configurações do workflow.json e chama o Bedrock diretamente. Ele usa o código da Lambda no próprio terminal para contar os votos. Você pode deixar o Step Functions como está. Cada execução faz **36 chamadas faturáveis** (6 chamados × 3 modelos × 2 rodadas).
 
-~bash
+~~~bash
 LAB=$(mktemp -d) && cd "$LAB" &&
 git clone -q https://github.com/higorbarbosa/hands-on-bedrock-model-orchestration.git . &&
 python3 prompt_lab.py
-~
+~~~
 
 Comece pela linha **05**. **Expected** é o gabarito. Compare os três votos com a decisão em **Majority**. A coluna **Match** indica se a decisão acertou. Em A, os três votaram em RETURNS. Houve unanimidade e, mesmo assim, a equipe escolhida estava errada.
 
