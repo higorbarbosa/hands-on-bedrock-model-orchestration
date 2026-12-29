@@ -66,7 +66,13 @@ Abra cada arquivo e use **Copy raw file** para copiar o conteúdo. Você pode fa
 | Dois papéis de execução e suas políticas | IAM | A Lambda grava logs. O Step Functions invoca a função e os modelos |
 | `/aws/lambda/supportflow-check` | Grupo do CloudWatch Logs | Registra as execuções da Lambda a partir da primeira chamada |
 
-## 1. Teste os modelos no Amazon Bedrock
+## 1. Teste os modelos Amazon Nova antes de orquestrar as chamadas
+
+Um cliente conta que a loja cobrou duas vezes pelo mesmo pedido. Antes de responder, a equipe precisa decidir quem vai cuidar do chamado. No Playground, você vai experimentar essa triagem enviando a mesma mensagem ao Nova Micro, ao Lite e ao Pro, um de cada vez.
+
+Cada modelo tem direito a um voto. Confira se ele devolve apenas um rótulo, **BILLING** para pagamentos, **DELIVERY** para entregas ou **RETURNS** para devoluções e produtos danificados. Para a cobrança duplicada, esperamos **BILLING**. Anote a resposta de cada modelo, o tempo que levou e os tokens de entrada e saída. Os três podem concordar e ainda assim levar tempos diferentes. Uma rodada só não basta para dizer qual é o mais rápido.
+
+Na **etapa 7**, o Step Functions vai fazer as três chamadas em paralelo e a Lambda vai contar os votos. O Playground serve apenas para experimentar. O fluxo faz novas chamadas e não lê o histórico do chat.
 
 Abra **Amazon Bedrock → Model catalog** e pesquise `Nova`. Vamos usar modelos já disponíveis sob demanda. Você não precisa provisionar um endpoint.
 
@@ -286,7 +292,7 @@ Abra **Revise with Pro**. A nova instrução pede explicitamente o comprovante e
 
 ## 7. Combine três votos
 
-Execute [6-ensemble](inputs/6-ensemble.json). Desta vez, a equipe quer saber quem deve cuidar da cobrança duplicada. Expanda **Three votes** e selecione cada ramo. Compare os horários de início em **Events** e abra **Count votes → Output**.
+Execute [6-ensemble](inputs/6-ensemble.json). Lembra da cobrança duplicada que você testou no Playground? Agora o Step Functions envia a mesma mensagem aos três modelos em paralelo. Compare cada voto com as suas anotações. A Lambda escolhe o departamento quando pelo menos dois rótulos válidos coincidem. Sem maioria, ela devolve REVIEW. Expanda **Three votes** e selecione cada ramo. Compare os horários de início em **Events** e abra **Count votes → Output**.
 
 ```json
 {"votes":["BILLING","BILLING","BILLING"],"queue":"BILLING"}

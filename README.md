@@ -66,7 +66,13 @@ Open each file and use **Copy raw file**. You can complete the lab in the browse
 | Two execution roles and their policies | IAM | Lambda writes logs. Step Functions invokes the function and the models |
 | `/aws/lambda/supportflow-check` | CloudWatch Logs group | Records Lambda runs starting with the first invocation |
 
-## 1. Try the models in Amazon Bedrock
+## 1. Testing Amazon Nova models before orchestrating them
+
+A customer says the store charged them twice for one order. Before anyone replies, the support team needs to decide who should handle the ticket. In the Playground, you’ll try that decision yourself by sending the same request to Nova Micro, Lite and Pro, one at a time.
+
+Each model gets one vote. Look for a single label, **BILLING** for payments, **DELIVERY** for shipping or **RETURNS** for returns and damaged items. For this ticket, expect **BILLING**. Write down each answer, the response time and the input and output token counts. Three models can agree on the label and still take different amounts of time. One run won’t tell you which model is fastest.
+
+In **step 7**, Step Functions will run the three calls in parallel and Lambda will count the votes. The Playground is just a place to practice. The workflow makes fresh calls and never reads your chat history.
 
 Open **Amazon Bedrock → Model catalog** and search for `Nova`. We’ll use existing models on demand. There is no endpoint to provision.
 
@@ -286,7 +292,7 @@ Open **Revise with Pro**. The new instructions explicitly require a receipt. Pro
 
 ## 7. Combine three votes
 
-Run [6-ensemble](inputs/6-ensemble.json). This time the team wants to know who should handle the duplicate charge. Expand **Three votes** and select each branch. Compare their start times in **Events**, then open **Count votes → Output**.
+Run [6-ensemble](inputs/6-ensemble.json). Remember the duplicate charge from the Playground? Step Functions now sends that same message to all three models in parallel. Compare each vote with your notes. Lambda selects a department when at least two valid labels match and returns REVIEW otherwise. Expand **Three votes** and select each branch. Compare their start times in **Events**, then open **Count votes → Output**.
 
 ```json
 {"votes":["BILLING","BILLING","BILLING"],"queue":"BILLING"}
