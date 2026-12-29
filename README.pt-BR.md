@@ -68,9 +68,9 @@ Abra cada arquivo e use **Copy raw file** para copiar o conteúdo. Você pode fa
 
 ## 1. Teste os modelos Amazon Nova antes de orquestrar as chamadas
 
-Um cliente conta que a loja cobrou duas vezes pelo mesmo pedido. Antes de responder, a equipe precisa decidir quem vai cuidar do chamado. No Playground, você vai experimentar essa triagem enviando a mesma mensagem ao Nova Micro, ao Lite e ao Pro, um de cada vez.
+O cliente já recebeu o reembolso, mas o produto de reposição ainda não chegou. Ele quer saber se a devolução foi concluída. Quem deveria atender esse chamado, a equipe de entregas ou a de devoluções?
 
-Cada modelo tem direito a um voto. Confira se ele devolve apenas um rótulo, **BILLING** para pagamentos, **DELIVERY** para entregas ou **RETURNS** para devoluções e produtos danificados. Para a cobrança duplicada, esperamos **BILLING**. Anote a resposta de cada modelo, o tempo que levou e os tokens de entrada e saída. Os três podem concordar e ainda assim levar tempos diferentes. Uma rodada só não basta para dizer qual é o mais rápido.
+Consulte o Micro, o Lite e o Pro separadamente. Anote o voto de cada modelo para comparar as respostas antes de conferir a maioria.
 
 Na **etapa 7**, o Step Functions vai fazer as três chamadas em paralelo e a Lambda vai contar os votos. O Playground serve apenas para experimentar. O fluxo faz novas chamadas e não lê o histórico do chat.
 
@@ -86,35 +86,43 @@ Abra **Nova Lite** e localize **Open in playground**. No seletor de modelos do c
 
 *Página do Nova Lite*
 
-Cole o texto abaixo e clique em **Run**. Vamos usar essas mesmas categorias na votação. Mantivemos os exemplos em inglês para que os termos coincidam com as verificações do código.
+Abra **Configurations**. Defina **Temperature** como 0 e **Maximum output tokens** como 120. Em **System prompts**, cole a instrução abaixo.
 
-```text
+~~~text
 Classify this support request. Output exactly one label: BILLING for payments, DELIVERY for shipping or RETURNS for damaged items or returns. No explanation.
+~~~
 
-I was charged twice for the same order. What should I do?
-```
+![A instrução define os três rótulos aceitos.](images/40.png)
 
-![O Micro classificou a cobrança duplicada como BILLING](images/03.png)
+*A instrução define os três rótulos aceitos.*
 
-*O Micro classificou a cobrança duplicada como BILLING*
+Feche o painel. Cole apenas a mensagem do cliente no chat e clique em **Run**.
 
-Troque para **Nova Lite** e repita. Confira se a resposta contém apenas o rótulo. Uma explicação adicional invalidaria esse voto.
+~~~text
+My refund was issued but I am still waiting for the replacement package. Is my return complete?
+~~~
 
-![O Lite retornou o mesmo rótulo](images/04.png)
+![O Nova Micro escolheu DELIVERY.](images/03.png)
 
-*O Lite retornou o mesmo rótulo*
+*O Nova Micro escolheu DELIVERY.*
 
-Volte ao catálogo e abra **Nova Pro**. Confira a versão antes de repetir o teste.
+Abra uma conversa nova com o Nova Lite. Confira os parâmetros e repita os dois textos sem alterações.
+
+![O Nova Lite também escolheu DELIVERY.](images/04.png)
+
+*O Nova Lite também escolheu DELIVERY.*
+
+Selecione o Nova Pro e repita o teste em uma conversa nova.
 
 ![Identificação do Nova Pro v1](images/05.png)
 
 *Identificação do Nova Pro v1*
 
-Compare a contagem de tokens abaixo da resposta. O consenso em um exemplo simples é só uma primeira verificação.
+A pergunta final é sobre a devolução. Você ainda encaminharia o chamado para a equipe de entregas?
 
-![O Pro também escolheu BILLING](images/06.png)
+![O Nova Pro escolheu RETURNS. Os votos podem variar na sua execução.](images/06.png)
 
-*O Pro também escolheu BILLING*
+*O Nova Pro escolheu RETURNS. Os votos podem variar na sua execução.*
 
 ### Quatro chamados, três modelos
 
@@ -309,17 +317,23 @@ Abra **Revise with Pro**. A nova instrução pede explicitamente o comprovante e
 
 ## 7. Combine três votos
 
-Execute [6-ensemble](inputs/6-ensemble.json). Lembra da cobrança duplicada que você testou no Playground? Agora o Step Functions envia a mesma mensagem aos três modelos em paralelo. Compare cada voto com as suas anotações. A Lambda escolhe o departamento quando pelo menos dois rótulos válidos coincidem. Sem maioria, ela devolve REVIEW. Expanda **Three votes** e selecione cada ramo. Compare os horários de início em **Events** e abra **Count votes → Output**.
+Inicie uma execução com [6-ensemble](inputs/6-ensemble.json). Confira se a mensagem termina com **Is my return complete?** Abra **Three votes** para ver as chamadas paralelas e **Count votes → Output** para comparar os votos com a fila escolhida. A Lambda precisa de dois votos válidos iguais. Sem maioria, devolve REVIEW.
 
-```json
-{"votes":["BILLING","BILLING","BILLING"],"queue":"BILLING"}
-```
+![Com os votos do Micro e do Lite, DELIVERY venceu por 2 a 1.](images/41.png)
 
-As três tarefas começaram entre 64 e 67 ms após o início da execução. A última terminou aos 389 ms. O trabalho acontece em paralelo, mas as três chamadas entram no custo. Se um ramo falhar, a execução falha antes da votação.
+*Com os votos do Micro e do Lite, DELIVERY venceu por 2 a 1.*
+
+Selecione a tarefa do Nova Pro e abra a saída. Se você olhasse só a fila final, perderia a divergência.
+
+![O Nova Pro escolheu RETURNS para o mesmo chamado.](images/42.png)
+
+*O Nova Pro escolheu RETURNS para o mesmo chamado.*
+
+Em **Events**, as chamadas começaram entre 69 e 73 ms após o início. A última terminou aos 336 ms e o fluxo aos 514 ms. Cada chamada consumiu 52 tokens de entrada. Mesmo em paralelo, as três entram no custo.
 
 ### Quando os modelos discordam
 
-Para investigar uma votação dividida, inicie outra execução com o [caso 07](inputs/votes/07.json). O cliente já recebeu o reembolso e aguarda o produto de reposição. Abra **Three votes** e compare cada ramo com **Count votes → Output**. Veja o que aconteceu na primeira rodada pelo CloudShell.
+Experimente o [caso 07](inputs/votes/07.json), sem a pergunta final. Nas cinco novas execuções do Step Functions, os três modelos votaram em DELIVERY. Em uma rodada anterior pelo CloudShell, a mesma versão curta teve placar de 2 a 1. Não dá para atribuir a diferença só à mudança de texto.
 
 ![Primeira votação sobre a reposição](images/38.png)
 
@@ -356,7 +370,7 @@ Teste o [caso 05](inputs/votes/05.json). Invertemos a ordem das reclamações do
 | 3 | route | Micro → Pro | 1386 | 97 / 18 |
 | 4 | cascade | Lite | 554 | 55 / 12 |
 | 5 | cascade | Lite → Pro | 1356 | 145 / 41 |
-| 6 | ensemble | Micro + Lite + Pro | 585 | 141 / 9 |
+| 6 | ensemble | Micro + Lite + Pro | 514 | 156 / 10 |
 
 Compare primeiro os testes 1, 2 e 4. Eles respondem à mesma pergunta. Para estimar o custo, aplique os [preços de entrada e saída](https://aws.amazon.com/bedrock/pricing/) ao consumo de cada modelo separadamente e inclua a orquestração e a Lambda. O teste 6 só escolhe uma equipe, por isso seu tempo diz pouco sobre a geração de respostas.
 

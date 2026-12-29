@@ -68,9 +68,9 @@ Open each file and use **Copy raw file**. You can complete the lab in the browse
 
 ## 1. Testing Amazon Nova models before orchestrating them
 
-A customer says the store charged them twice for one order. Before anyone replies, the support team needs to decide who should handle the ticket. In the Playground, you’ll try that decision yourself by sending the same request to Nova Micro, Lite and Pro, one at a time.
+A customer received a refund, but the replacement has not arrived. They want to know whether the return is complete. Should shipping or returns take the ticket?
 
-Each model gets one vote. Look for a single label, **BILLING** for payments, **DELIVERY** for shipping or **RETURNS** for returns and damaged items. For this ticket, expect **BILLING**. Write down each answer, the response time and the input and output token counts. Three models can agree on the label and still take different amounts of time. One run won’t tell you which model is fastest.
+Ask Micro, Lite and Pro separately. Record one vote per model and compare the labels before looking at the majority.
 
 In **step 7**, Step Functions will run the three calls in parallel and Lambda will count the votes. The Playground is just a place to practice. The workflow makes fresh calls and never reads your chat history.
 
@@ -86,35 +86,43 @@ Open **Nova Lite** and locate **Open in playground**. In the chat model selector
 
 *Nova Lite model card*
 
-Paste this prompt and choose **Run**. We’ll reuse the same categories in the vote.
+Open **Configurations**. Set **Temperature** to 0 and **Maximum output tokens** to 120. Paste the instruction below in **System prompts**.
 
-```text
+~~~text
 Classify this support request. Output exactly one label: BILLING for payments, DELIVERY for shipping or RETURNS for damaged items or returns. No explanation.
+~~~
 
-I was charged twice for the same order. What should I do?
-```
+![The system prompt sets the three allowed labels.](images/40.png)
 
-![Micro returned BILLING](images/03.png)
+*The system prompt sets the three allowed labels.*
 
-*Micro returned BILLING*
+Close the panel. Paste only the customer message in the chat and choose **Run**.
 
-Switch to **Nova Lite** and repeat. Check whether the response contains only the label. Extra commentary would make this vote invalid.
+~~~text
+My refund was issued but I am still waiting for the replacement package. Is my return complete?
+~~~
 
-![Lite returned the same label](images/04.png)
+![Nova Micro chose DELIVERY.](images/03.png)
 
-*Lite returned the same label*
+*Nova Micro chose DELIVERY.*
 
-Return to the catalog and open **Nova Pro**. Check the model version before running the prompt again.
+Start a fresh chat with Nova Lite. Check the settings and repeat both inputs exactly.
+
+![Nova Lite also chose DELIVERY.](images/04.png)
+
+*Nova Lite also chose DELIVERY.*
+
+Select Nova Pro and repeat the test in a fresh chat.
 
 ![Nova Pro v1](images/05.png)
 
 *Nova Pro v1*
 
-Compare the token counts under the answer. Agreement on one obvious example is only a first check.
+The last question asks about a return. Would you still route this to shipping?
 
-![Pro also picked BILLING](images/06.png)
+![Nova Pro chose RETURNS. Your votes may vary.](images/06.png)
 
-*Pro also picked BILLING*
+*Nova Pro chose RETURNS. Your votes may vary.*
 
 ### Four tickets, three models
 
@@ -309,17 +317,23 @@ Open **Revise with Pro**. The new instructions explicitly require a receipt. Pro
 
 ## 7. Combine three votes
 
-Run [6-ensemble](inputs/6-ensemble.json). Remember the duplicate charge from the Playground? Step Functions now sends that same message to all three models in parallel. Compare each vote with your notes. Lambda selects a department when at least two valid labels match and returns REVIEW otherwise. Expand **Three votes** and select each branch. Compare their start times in **Events**, then open **Count votes → Output**.
+Start an execution with [6-ensemble](inputs/6-ensemble.json). Check that the message ends with **Is my return complete?** Open **Three votes** to see the parallel calls, then **Count votes → Output** to compare the individual labels with the queue. Lambda needs two matching valid votes. Otherwise it returns REVIEW.
 
-```json
-{"votes":["BILLING","BILLING","BILLING"],"queue":"BILLING"}
-```
+![Micro and Lite sent the ticket to DELIVERY by a 2–1 vote.](images/41.png)
 
-All three tasks started between 64 and 67 ms after the execution began. The last one finished at 389 ms. Parallelism overlaps the work, but you still pay for three calls. If a branch fails, the workflow fails before counting votes.
+*Micro and Lite sent the ticket to DELIVERY by a 2–1 vote.*
+
+Select the Nova Pro task and open its output. The final queue alone would hide this disagreement.
+
+![Nova Pro returned RETURNS for the same request.](images/42.png)
+
+*Nova Pro returned RETURNS for the same request.*
+
+In **Events**, the calls started 69–73 ms into the run. The last completed at 336 ms and the workflow finished at 514 ms. Each call consumed 52 input tokens. All three calls count toward cost even though they overlap.
 
 ### When the models disagree
 
-For a split vote, start a new execution with [case 07](inputs/votes/07.json). The shopper already received a refund and is waiting for a replacement. Open **Three votes** and compare each branch with **Count votes → Output**. Here is the first CloudShell run for comparison.
+Try [case 07](inputs/votes/07.json) without the final question. All five new runs in Step Functions were unanimous for DELIVERY. An earlier CloudShell run split 2–1 on that same shorter message. The wording alone cannot explain the difference.
 
 ![First vote on the replacement](images/38.png)
 
@@ -356,7 +370,7 @@ Try [case 05](inputs/votes/05.json). We reversed the order of the complaints in 
 | 3 | route | Micro → Pro | 1386 | 97 / 18 |
 | 4 | cascade | Lite | 554 | 55 / 12 |
 | 5 | cascade | Lite → Pro | 1356 | 145 / 41 |
-| 6 | ensemble | Micro + Lite + Pro | 585 | 141 / 9 |
+| 6 | ensemble | Micro + Lite + Pro | 514 | 156 / 10 |
 
 Compare 1, 2 and 4 first. They answer the same question. To estimate cost, apply each model’s [input and output rates](https://aws.amazon.com/bedrock/pricing/) separately to its usage, then include orchestration and Lambda. Run 6 only assigns a team, so its duration tells us little about generating replies.
 
