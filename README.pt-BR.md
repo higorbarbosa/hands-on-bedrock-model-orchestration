@@ -124,22 +124,7 @@ A pergunta final é sobre a devolução. Você ainda encaminharia o chamado para
 
 *O Nova Pro escolheu RETURNS. Os votos podem variar na sua execução.*
 
-### Quatro chamados, três modelos
-
-Mantenha a instrução de classificação e troque apenas a mensagem do cliente. Abra uma conversa nova para cada combinação de modelo e chamado. Antes de testar a quarta mensagem, tente prever para qual equipe ela vai.
-
-1. I was charged twice for the same order.
-2. My package has not arrived yet.
-3. I received a damaged product and want to return it.
-4. My package arrived damaged, and I was charged twice.
-
-Para comparar os votos, chamamos o Bedrock diretamente pelo AWS CloudShell em us-east-1, com a instrução de sistema do fluxo e temperatura 0. Cada linha mostra três respostas reais. O script contou os votos com a mesma regra da função Lambda. Você pode continuar pelo console e usar os [sete exemplos de entrada](inputs/votes) na etapa 7.
-
-![Quatro chamados fictícios testados no Bedrock](images/37.png)
-
-*Os três modelos escolheram, na ordem, BILLING, DELIVERY, RETURNS e RETURNS.*
-
-No quarto chamado, o produto chegou danificado e houve uma cobrança duplicada. Os três escolheram RETURNS. Quem vai verificar a cobrança? A votação escolhe um destino, mas não garante que todos os problemas do cliente sejam resolvidos.
+O pacote que ainda não chegou ajuda a entender os votos do Micro e do Lite (**DELIVERY**). Já a pergunta sobre a devolução ajuda a entender o voto do Pro (**RETURNS**). Na etapa 7, vamos conferir como a Lambda resolve esse placar de 2 a 1.
 
 ## 2. Crie a função Lambda
 
@@ -331,33 +316,7 @@ Selecione a tarefa do Nova Pro e abra a saída. Se você olhasse só a fila fina
 
 Em **Events**, as chamadas começaram entre 69 e 73 ms após o início. A última terminou aos 336 ms e o fluxo aos 514 ms. Cada chamada consumiu 52 tokens de entrada. Mesmo em paralelo, as três entram no custo.
 
-### Quando os modelos discordam
-
-Experimente o [caso 07](inputs/votes/07.json), sem a pergunta final. Nas cinco novas execuções do Step Functions, os três modelos votaram em DELIVERY. Em uma rodada anterior pelo CloudShell, a mesma versão curta teve placar de 2 a 1. Não dá para atribuir a diferença só à mudança de texto.
-
-![Primeira votação sobre a reposição](images/38.png)
-
-*Micro e Lite escolheram DELIVERY. O Pro votou em RETURNS. DELIVERY venceu por 2 a 1.*
-
-Repetimos os casos 05 a 07 com a mesma configuração. Repare no voto do Pro no caso 07. Ele mudou para DELIVERY. Mesmo com temperatura 0, os votos podem variar. O departamento escolhido continuou o mesmo.
-
-![Segunda rodada e votos inválidos](images/39.png)
-
-*O caso 05 foi para REVIEW. No caso 07, houve unanimidade na segunda rodada.*
-
-Teste o [caso 05](inputs/votes/05.json). Invertemos a ordem das reclamações do caso 04 e mudamos um pouco a frase. O Micro devolveu BILLING. O Lite e o Pro retornaram mais de um rótulo cada, então esses votos foram descartados. Um voto válido não forma maioria. É uma situação diferente de receber três votos válidos para três equipes distintas.
-
-[Confira as dez observações](vote_results.csv), incluindo as repetições. Se quiser reproduzir as chamadas diretas, abra a pasta do repositório no AWS CloudShell e execute `python3 compare_votes.py 01 02 03 04 05 06 07`. O [script opcional](compare_votes.py) usa Boto3 e chama os três modelos uma vez por caso. A lógica da Lambda roda localmente. Essas 21 chamadas faturáveis são independentes das seis execuções cronometradas do fluxo abaixo.
-
-**Experimento opcional** · Abra a função Lambda, escolha **Test → Create new event** e cole este empate simulado. Clique em **Test**. O resultado esperado é `REVIEW`. Assim você testa a contagem sem chamar o Bedrock. Os [cinco testes locais](test_checks.py) também cobrem votos inválidos e termos ausentes.
-
-```json
-{"mode":"ensemble","results":[
-  {"Body":{"output":{"message":{"content":[{"text":"BILLING"}]}}}},
-  {"Body":{"output":{"message":{"content":[{"text":"DELIVERY"}]}}}},
-  {"Body":{"output":{"message":{"content":[{"text":"RETURNS"}]}}}}
-]}
-```
+Compare os votos com a fila escolhida. **DELIVERY** aparece duas vezes nos votos e mais uma vez no resultado. O terceiro voto foi **RETURNS**. A Lambda dá o mesmo peso a cada modelo.
 
 ## Como interpretar os resultados
 

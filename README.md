@@ -124,22 +124,7 @@ The last question asks about a return. Would you still route this to shipping?
 
 *Nova Pro chose RETURNS. Your votes may vary.*
 
-### Four tickets, three models
-
-Keep the classification instruction and replace only the customer message. Start a fresh chat for each model and ticket. Before you run the fourth, predict which team will get it.
-
-1. I was charged twice for the same order.
-2. My package has not arrived yet.
-3. I received a damaged product and want to return it.
-4. My package arrived damaged, and I was charged twice.
-
-For comparison, we called Bedrock directly from AWS CloudShell in us-east-1 with the workflow’s system instruction and temperature 0. Each row shows three real model outputs. The script counted votes using the same rule as the Lambda function. You can stay in the console and use the [seven sample inputs](inputs/votes) in step 7.
-
-![Four live cases](images/37.png)
-
-*All three chose BILLING, DELIVERY, RETURNS and RETURNS respectively.*
-
-The fourth ticket mentions two problems. All three chose RETURNS, so a billing issue could still slip through. A majority picks a destination. It cannot tell you whether that destination covers every issue.
+Micro and Lite focused on the missing package (**DELIVERY**). Pro chose **RETURNS**, which fits the final question. In step 7, look for these three labels in the execution output and check how Lambda resolves the split.
 
 ## 2. Create the Lambda function
 
@@ -319,9 +304,9 @@ Open **Revise with Pro**. The new instructions explicitly require a receipt. Pro
 
 Start an execution with [6-ensemble](inputs/6-ensemble.json). Check that the message ends with **Is my return complete?** Open **Three votes** to see the parallel calls, then **Count votes → Output** to compare the individual labels with the queue. Lambda needs two matching valid votes. Otherwise it returns REVIEW.
 
-![Micro and Lite sent the ticket to DELIVERY by a 2–1 vote.](images/41.png)
+![Micro and Lite voted DELIVERY. Pro voted RETURNS. DELIVERY won 2–1.](images/41.png)
 
-*Micro and Lite sent the ticket to DELIVERY by a 2–1 vote.*
+*Micro and Lite voted DELIVERY. Pro voted RETURNS. DELIVERY won 2–1.*
 
 Select the Nova Pro task and open its output. The final queue alone would hide this disagreement.
 
@@ -331,33 +316,7 @@ Select the Nova Pro task and open its output. The final queue alone would hide t
 
 In **Events**, the calls started 69–73 ms into the run. The last completed at 336 ms and the workflow finished at 514 ms. Each call consumed 52 input tokens. All three calls count toward cost even though they overlap.
 
-### When the models disagree
-
-Try [case 07](inputs/votes/07.json) without the final question. All five new runs in Step Functions were unanimous for DELIVERY. An earlier CloudShell run split 2–1 on that same shorter message. The wording alone cannot explain the difference.
-
-![First vote on the replacement](images/38.png)
-
-*Micro and Lite chose DELIVERY. Pro chose RETURNS. DELIVERY won 2–1.*
-
-We repeated cases 05–07 with the same settings. Look at Pro’s vote on the last line of case 07. It changed to DELIVERY. Even at temperature 0, your votes may differ. The final department stayed the same.
-
-![Repeat run and invalid votes](images/39.png)
-
-*Case 05 went to REVIEW. Case 07 was unanimous on the second run.*
-
-Try [case 05](inputs/votes/05.json). We reversed the order of the complaints in case 04 and changed the wording slightly. Micro returned BILLING. Lite and Pro each returned multiple labels, so neither response counted. One valid vote cannot form a majority. That is different from three valid votes for three different teams.
-
-[See all ten observations](vote_results.csv), including the repeats. To reproduce the direct calls from a repository checkout in AWS CloudShell, run `python3 compare_votes.py 01 02 03 04 05 06 07`. The [optional script](compare_votes.py) uses Boto3 and calls the three models once per case. It runs the Lambda handler locally. These 21 billable calls are separate from the six timed workflow runs below.
-
-**Optional experiment** · Open the Lambda function, choose **Test → Create new event** and paste this synthetic tie. Choose **Test**. Expect `REVIEW`. This exercises the counting code without invoking Bedrock. [Five local tests](test_checks.py) also cover invalid votes and missing terms.
-
-```json
-{"mode":"ensemble","results":[
-  {"Body":{"output":{"message":{"content":[{"text":"BILLING"}]}}}},
-  {"Body":{"output":{"message":{"content":[{"text":"DELIVERY"}]}}}},
-  {"Body":{"output":{"message":{"content":[{"text":"RETURNS"}]}}}}
-]}
-```
+Compare the votes with the final queue. **DELIVERY** appears twice in the votes and once more as the result. The third vote was **RETURNS**. Lambda counts the labels, so the larger model has no extra weight.
 
 ## Reading the results
 
