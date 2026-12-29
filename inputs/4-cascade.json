@@ -1,0 +1,7 @@
+{
+  "mode": "cascade",
+  "message": "How long does delivery take?",
+  "required": [
+    "business days"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "mode": "cascade",
+  "message": "Can I return a purchase after 45 days?",
+  "required": [
+    "30 days",
+    "manual review",
+    "receipt"
+  ]
+}

@@ -1,0 +1,370 @@
+{
+  "StartAt": "Strategy",
+  "States": {
+    "Strategy": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.mode",
+          "StringEquals": "direct",
+          "Next": "Pro reply"
+        },
+        {
+          "Variable": "$.mode",
+          "StringEquals": "route",
+          "Next": "Classify"
+        },
+        {
+          "Variable": "$.mode",
+          "StringEquals": "cascade",
+          "Next": "Lite draft"
+        },
+        {
+          "Variable": "$.mode",
+          "StringEquals": "ensemble",
+          "Next": "Three votes"
+        }
+      ],
+      "Default": "Invalid input"
+    },
+    "Invalid input": {
+      "Type": "Fail",
+      "Error": "UnknownMode"
+    },
+    "Pro reply": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::bedrock:invokeModel",
+      "Parameters": {
+        "ModelId": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-pro-v1:0",
+        "ContentType": "application/json",
+        "Accept": "application/json",
+        "Body": {
+          "schemaVersion": "messages-v1",
+          "system": [
+            {
+              "text": "You are a store support agent. Reply in English in one sentence. Delivery takes 3 to 5 business days. Refund requests after 30 days need manual review. For duplicate charges ask for the order ID. Do not promise refunds."
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "text.$": "$.message"
+                }
+              ]
+            }
+          ],
+          "inferenceConfig": {
+            "maxTokens": 120,
+            "temperature": 0
+          }
+        }
+      },
+      "TimeoutSeconds": 45,
+      "End": true
+    },
+    "Classify": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::bedrock:invokeModel",
+      "Parameters": {
+        "ModelId": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-micro-v1:0",
+        "ContentType": "application/json",
+        "Accept": "application/json",
+        "Body": {
+          "schemaVersion": "messages-v1",
+          "system": [
+            {
+              "text": "Output exactly SIMPLE for delivery time questions or COMPLEX for all other cases. No other text."
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "text.$": "$.message"
+                }
+              ]
+            }
+          ],
+          "inferenceConfig": {
+            "maxTokens": 120,
+            "temperature": 0
+          }
+        }
+      },
+      "TimeoutSeconds": 45,
+      "ResultPath": "$.result",
+      "Next": "Read label"
+    },
+    "Read label": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:ACCOUNT_ID:function:supportflow-check",
+      "TimeoutSeconds": 10,
+      "Next": "Simple request?",
+      "ResultPath": "$.check"
+    },
+    "Simple request?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.check.simple",
+          "BooleanEquals": true,
+          "Next": "Lite reply"
+        }
+      ],
+      "Default": "Pro reply"
+    },
+    "Lite reply": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::bedrock:invokeModel",
+      "Parameters": {
+        "ModelId": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0",
+        "ContentType": "application/json",
+        "Accept": "application/json",
+        "Body": {
+          "schemaVersion": "messages-v1",
+          "system": [
+            {
+              "text": "You are a store support agent. Reply in English in one sentence. Delivery takes 3 to 5 business days. Refund requests after 30 days need manual review. For duplicate charges ask for the order ID. Do not promise refunds."
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "text.$": "$.message"
+                }
+              ]
+            }
+          ],
+          "inferenceConfig": {
+            "maxTokens": 120,
+            "temperature": 0
+          }
+        }
+      },
+      "TimeoutSeconds": 45,
+      "End": true
+    },
+    "Lite draft": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::bedrock:invokeModel",
+      "Parameters": {
+        "ModelId": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0",
+        "ContentType": "application/json",
+        "Accept": "application/json",
+        "Body": {
+          "schemaVersion": "messages-v1",
+          "system": [
+            {
+              "text": "You are a store support agent. Reply in English in one sentence. Delivery takes 3 to 5 business days. Refund requests after 30 days need manual review. For duplicate charges ask for the order ID. Do not promise refunds."
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "text.$": "$.message"
+                }
+              ]
+            }
+          ],
+          "inferenceConfig": {
+            "maxTokens": 120,
+            "temperature": 0
+          }
+        }
+      },
+      "TimeoutSeconds": 45,
+      "ResultPath": "$.result",
+      "Next": "Check draft"
+    },
+    "Check draft": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:ACCOUNT_ID:function:supportflow-check",
+      "TimeoutSeconds": 10,
+      "Next": "All terms present?",
+      "ResultPath": "$.check"
+    },
+    "All terms present?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.check.passed",
+          "BooleanEquals": true,
+          "Next": "Keep draft"
+        }
+      ],
+      "Default": "Revise with Pro"
+    },
+    "Keep draft": {
+      "Type": "Pass",
+      "OutputPath": "$.check",
+      "End": true
+    },
+    "Revise with Pro": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::bedrock:invokeModel",
+      "Parameters": {
+        "ModelId": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-pro-v1:0",
+        "ContentType": "application/json",
+        "Accept": "application/json",
+        "Body": {
+          "schemaVersion": "messages-v1",
+          "system": [
+            {
+              "text": "You are a store support agent. Reply in English in one sentence. Delivery takes 3 to 5 business days. Refund requests after 30 days need manual review. For duplicate charges ask for the order ID. Do not promise refunds. Include the exact phrases 30 days and manual review for late returns. Mention that a receipt is required for late returns."
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "text.$": "$.message"
+                }
+              ]
+            }
+          ],
+          "inferenceConfig": {
+            "maxTokens": 120,
+            "temperature": 0
+          }
+        }
+      },
+      "TimeoutSeconds": 45,
+      "End": true
+    },
+    "Three votes": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "micro",
+          "States": {
+            "micro": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::bedrock:invokeModel",
+              "Parameters": {
+                "ModelId": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-micro-v1:0",
+                "ContentType": "application/json",
+                "Accept": "application/json",
+                "Body": {
+                  "schemaVersion": "messages-v1",
+                  "system": [
+                    {
+                      "text": "Classify this support request. Output exactly one label: BILLING for payments, DELIVERY for shipping or RETURNS for damaged items or returns. No explanation."
+                    }
+                  ],
+                  "messages": [
+                    {
+                      "role": "user",
+                      "content": [
+                        {
+                          "text.$": "$.message"
+                        }
+                      ]
+                    }
+                  ],
+                  "inferenceConfig": {
+                    "maxTokens": 120,
+                    "temperature": 0
+                  }
+                }
+              },
+              "TimeoutSeconds": 45,
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "lite",
+          "States": {
+            "lite": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::bedrock:invokeModel",
+              "Parameters": {
+                "ModelId": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0",
+                "ContentType": "application/json",
+                "Accept": "application/json",
+                "Body": {
+                  "schemaVersion": "messages-v1",
+                  "system": [
+                    {
+                      "text": "Classify this support request. Output exactly one label: BILLING for payments, DELIVERY for shipping or RETURNS for damaged items or returns. No explanation."
+                    }
+                  ],
+                  "messages": [
+                    {
+                      "role": "user",
+                      "content": [
+                        {
+                          "text.$": "$.message"
+                        }
+                      ]
+                    }
+                  ],
+                  "inferenceConfig": {
+                    "maxTokens": 120,
+                    "temperature": 0
+                  }
+                }
+              },
+              "TimeoutSeconds": 45,
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "pro",
+          "States": {
+            "pro": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::bedrock:invokeModel",
+              "Parameters": {
+                "ModelId": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-pro-v1:0",
+                "ContentType": "application/json",
+                "Accept": "application/json",
+                "Body": {
+                  "schemaVersion": "messages-v1",
+                  "system": [
+                    {
+                      "text": "Classify this support request. Output exactly one label: BILLING for payments, DELIVERY for shipping or RETURNS for damaged items or returns. No explanation."
+                    }
+                  ],
+                  "messages": [
+                    {
+                      "role": "user",
+                      "content": [
+                        {
+                          "text.$": "$.message"
+                        }
+                      ]
+                    }
+                  ],
+                  "inferenceConfig": {
+                    "maxTokens": 120,
+                    "temperature": 0
+                  }
+                }
+              },
+              "TimeoutSeconds": 45,
+              "End": true
+            }
+          }
+        }
+      ],
+      "ResultPath": "$.results",
+      "Next": "Count votes"
+    },
+    "Count votes": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:ACCOUNT_ID:function:supportflow-check",
+      "TimeoutSeconds": 10,
+      "End": true
+    }
+  }
+}

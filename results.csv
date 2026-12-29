@@ -1,0 +1,7 @@
+run,duration_ms,transitions,models,input_tokens,output_tokens,decision
+1-direct,624,4,Pro,55,11,delivery
+2-route,1143,7,Micro+Lite,81,15,SIMPLE
+3-route,1386,7,Micro+Pro,97,18,COMPLEX
+4-cascade,554,7,Lite,55,12,passed
+5-cascade,1356,7,Lite+Pro,145,41,missing receipt
+6-ensemble,585,8,Micro+Lite+Pro,141,9,BILLING
